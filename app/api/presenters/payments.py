@@ -1,4 +1,6 @@
 from app.api.schemas.get_payment import GetPaymentResponse
+from app.api.schemas.create_payment import CreatePaymentResponse
+from app.application.create_payment import CreatePaymentResult
 from app.domain.payments.entity import Payment
 
 
@@ -15,5 +17,14 @@ def payment_to_response(
         meta=payment.meta,
         status=payment.status,
         created_at=payment.created_at,
-        processed_at=payment.processed_at
+        processed_at=payment.processed_at,
+    )
+
+def create_result_to_response(
+    result: CreatePaymentResult
+) -> CreatePaymentResponse:
+    return CreatePaymentResponse(
+        payment_id=result.payment_id,
+        status=result.status,
+        created_at=result.created_at,
     )
