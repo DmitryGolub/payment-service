@@ -40,4 +40,6 @@ class SqlAlchemyUnitOfWork:
     async def _save_events(self) -> None:
         for payment in self.payments.seen:
             for event in payment.pull_events():
-                await self._outbox.add(to_outbox_message(event, aggregate_id=payment.id))
+                await self._outbox.add(
+                    to_outbox_message(event, aggregate_id=payment.id)
+                )

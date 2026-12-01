@@ -64,7 +64,7 @@ services:
 
   relay:
     <<: *app
-    command: ["python", "-m", "app.entrypoints.relay"]
+    command: ["faststream", "run", "app.entrypoints.relay:app"]
     depends_on: *depends
 
   consumer:

@@ -1,0 +1,21 @@
+x-dev: &dev
+  volumes:
+    - ./app:/app/app
+    - ./migrations:/app/migrations
+    - ./alembic.ini:/app/alembic.ini
+
+services:
+  migrate:
+    <<: *dev
+
+  api:
+    <<: *dev
+    command: ["uvicorn", "app.entrypoints.api:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-dir", "app"]
+
+  relay:
+    <<: *dev
+    command: ["faststream", "run", "app.entrypoints.relay:app", "--reload"]
+
+  consumer:
+    <<: *dev
+    command: ["faststream", "run", "app.entrypoints.consumer:app", "--reload"]

@@ -1,5 +1,5 @@
-import asyncio
 import logging
+import asyncio
 
 from faststream.rabbit import RabbitBroker
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -28,28 +28,31 @@ class OutboxRelay:
         self._broker = broker
         self._batch_size = batch_size
         self._poll_interval = poll_interval
+        self._running = False
+        self._task: asyncio.Task[None] | None = None
 
-    async def run(self, stop: asyncio.Event) -> None:
-        logger.info("Outbox relay started")
-        while not stop.is_set():
+    def start(self) -> None:
+        self._running = True
+        self._task = asyncio.create_task(self._run())
+
+    async def stop(self) -> None:
+        self._running = False
+        if self._task is not None:
+            await self._task
+            self._task = None
+
+    async def _run(self) -> None:
+        while self._running:
             try:
-                processed = await self.process_batch()
+                await self._process_batch()
             except Exception:
                 logger.exception("Outbox relay iteration failed")
-                processed = 0
-            if processed == 0:
-                try:
-                    await asyncio.wait_for(stop.wait(), timeout=self._poll_interval)
-                except TimeoutError:
-                    pass
-        logger.info("Outbox relay stopped")
+            await asyncio.sleep(self._poll_interval)
 
-    async def process_batch(self) -> int:
+    async def _process_batch(self) -> None:
         async with self._session_factory() as session:
             outbox = SqlAlchemyOutboxRepository(session)
             messages = await outbox.fetch_unpublished(limit=self._batch_size)
-            if not messages:
-                return 0
 
             published_ids = []
             for message in messages:
@@ -63,12 +66,7 @@ class OutboxRelay:
                     )
                     published_ids.append(message.id)
                 except Exception as e:
-                    logger.exception("Failed to publish outbox message %s", message.id)
                     await outbox.mark_failed(message.id, repr(e))
 
             await outbox.mark_published(published_ids)
             await session.commit()
-            logger.info(
-                "Published %d/%d outbox messages", len(published_ids), len(messages)
-            )
-            return len(messages)

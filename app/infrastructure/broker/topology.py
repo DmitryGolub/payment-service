@@ -17,16 +17,11 @@ payments_exchange = RabbitExchange(
 new_queue = RabbitQueue("payments.new", durable=True, routing_key=NEW_ROUTING_KEY)
 dlq_queue = RabbitQueue("payments.dlq", durable=True, routing_key=DLQ_ROUTING_KEY)
 
-
-def retry_routing_key(attempt: int) -> str:
-    return f"payments.retry.{attempt}"
-
-
 retry_queues = [
     RabbitQueue(
-        retry_routing_key(attempt),
+        f"payments.retry.{attempt}",
         durable=True,
-        routing_key=retry_routing_key(attempt),
+        routing_key=f"payments.retry.{attempt}",
         arguments={
             "x-message-ttl": delay_ms,
             "x-dead-letter-exchange": EXCHANGE_NAME,
