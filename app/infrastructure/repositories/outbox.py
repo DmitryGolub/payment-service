@@ -5,7 +5,8 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.infrastructure.db.models.outbox import OutboxORM
-from app.domain.outbox.entity import OutboxMessage
+from app.infrastructure.mappers.outbox import outbox_to_message, outbox_to_orm
+from app.infrastructure.outbox.message import OutboxMessage
 
 
 class SqlAlchemyOutboxRepository:
@@ -13,14 +14,7 @@ class SqlAlchemyOutboxRepository:
         self._session = session
 
     async def add(self, message: OutboxMessage) -> None:
-        self._session.add(
-            OutboxORM(
-                id=message.id,
-                aggregate_id=message.aggregate_id,
-                event_type=message.event_type,
-                payload=message.payload,
-            )
-        )
+        self._session.add(outbox_to_orm(message))
 
     async def fetch_unpublished(self, limit: int) -> list[OutboxMessage]:
         rows = await self._session.scalars(
@@ -30,16 +24,7 @@ class SqlAlchemyOutboxRepository:
             .limit(limit)
             .with_for_update(skip_locked=True)
         )
-        return [
-            OutboxMessage(
-                id=r.id,
-                aggregate_id=r.aggregate_id,
-                event_type=r.event_type,
-                payload=r.payload,
-                created_at=r.created_at,
-            )
-            for r in rows
-        ]
+        return [outbox_to_message(row) for row in rows]
 
     async def mark_published(self, ids: Sequence[UUID]) -> None:
         if not ids:

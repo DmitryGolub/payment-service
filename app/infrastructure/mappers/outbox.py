@@ -1,5 +1,5 @@
 from app.infrastructure.db.models.outbox import OutboxORM
-from app.domain.ports.repositories.outbox import OutboxMessage
+from app.infrastructure.outbox.message import OutboxMessage
 
 
 def outbox_to_message(row: OutboxORM) -> OutboxMessage:

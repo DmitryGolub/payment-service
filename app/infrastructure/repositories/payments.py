@@ -14,6 +14,7 @@ from app.infrastructure.db.models.payment import PaymentORM
 class SqlAlchemyPaymentRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
+        self.seen: list[Payment] = []
 
     async def add(self, payment: Payment) -> None:
         row = payment_to_orm(payment)
@@ -26,16 +27,17 @@ class SqlAlchemyPaymentRepository:
             raise
         await self._session.refresh(row)
         payment.created_at = row.created_at
+        self.seen.append(payment)
 
     async def get(self, payment_id: UUID) -> Payment | None:
         row = await self._session.get(PaymentORM, payment_id)
-        return payment_to_entity(row) if row else None
+        return self._track(row)
 
     async def get_by_idempotency_key(self, key: str) -> Payment | None:
         row = await self._session.scalar(
             select(PaymentORM).where(PaymentORM.idempotency_key == key)
         )
-        return payment_to_entity(row) if row else None
+        return self._track(row)
 
     async def mark_processed(self, payment_id: UUID, status: Status) -> bool:
         result = await self._session.execute(
@@ -44,3 +46,10 @@ class SqlAlchemyPaymentRepository:
             .values(status=status, processed_at=func.now())
         )
         return result.rowcount == 1
+
+    def _track(self, row: PaymentORM | None) -> Payment | None:
+        if row is None:
+            return None
+        payment = payment_to_entity(row)
+        self.seen.append(payment)
+        return payment

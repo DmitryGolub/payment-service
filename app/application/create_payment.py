@@ -1,10 +1,9 @@
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
-from uuid import UUID, uuid4
+from uuid import UUID
 from decimal import Decimal
 
-from app.domain.outbox.entity import OutboxMessage
 from app.domain.payments.values import Currency, Status
 from app.domain.ports.uow import UnitOfWork
 from app.domain.payments.entity import Payment
@@ -46,16 +45,6 @@ class CreatePaymentUseCase:
                 )
 
                 await self._uow.payments.add(payment=payment)
-
-                outbox_message = OutboxMessage(
-                    id=uuid4(),
-                    aggregate_id=payment.id,
-                    event_type="payment.created",
-                    payload={"payment_id": str(payment.id)},
-                )
-
-                await self._uow.outbox.add(outbox_message)
-
                 await self._uow.commit()
 
             return CreatePaymentResult(
@@ -66,7 +55,9 @@ class CreatePaymentUseCase:
 
         except DuplicateIdempotencyKeyError:
             async with self._uow:
-                exist_payment = await self._uow.payments.get_by_idempotency_key(key=cmd.idempotency_key)
+                exist_payment = await self._uow.payments.get_by_idempotency_key(
+                    key=cmd.idempotency_key
+                )
 
                 if exist_payment is None:
                     raise RuntimeError(
@@ -78,6 +69,3 @@ class CreatePaymentUseCase:
                     status=exist_payment.status,
                     created_at=exist_payment.created_at,
                 )
-
-
-

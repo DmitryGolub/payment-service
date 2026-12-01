@@ -6,6 +6,8 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
+from app.domain.events import DomainEvent
+from app.domain.payments.events import PaymentCreated
 from app.domain.payments.values import Currency, Status
 
 
@@ -21,6 +23,7 @@ class Payment:
     status: Status = Status.pending
     created_at: datetime | None = None
     processed_at: datetime | None = None
+    events: list[DomainEvent] = field(default_factory=list, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         if self.amount <= 0:
@@ -37,7 +40,7 @@ class Payment:
         webhook_url: str,
         meta: dict[str, Any] | None = None,
     ) -> Payment:
-        return cls(
+        payment = cls(
             id=uuid.uuid4(),
             amount=amount,
             currency=currency,
@@ -46,3 +49,13 @@ class Payment:
             webhook_url=webhook_url,
             meta=meta or {},
         )
+        payment.events.append(PaymentCreated(payment_id=payment.id))
+        return payment
+
+    @property
+    def is_final(self) -> bool:
+        return self.status in (Status.succeeded, Status.failed)
+
+    def pull_events(self) -> list[DomainEvent]:
+        events, self.events = self.events, []
+        return events
