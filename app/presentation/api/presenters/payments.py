@@ -12,7 +12,7 @@ def payment_to_response(payment: Payment) -> GetPaymentResponse:
         description=payment.description,
         idempotency_key=payment.idempotency_key,
         webhook_url=payment.webhook_url,
-        meta=payment.meta,
+        metadata=payment.meta,
         status=payment.status,
         created_at=payment.created_at,
         processed_at=payment.processed_at,
