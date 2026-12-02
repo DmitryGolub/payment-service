@@ -1,3 +1,4 @@
+import logging
 from typing import Any
 
 from faststream import AckPolicy, Depends
@@ -13,6 +14,8 @@ from app.presentation.consumer.deps import (
     get_retry_publisher,
 )
 from app.presentation.consumer.schemas import PaymentCreatedEvent
+
+logger = logging.getLogger(__name__)
 
 router = RabbitRouter()
 
@@ -30,4 +33,5 @@ async def handle_payment_created(
     except (ValidationError, PaymentNotFoundError) as e:
         await retry.reroute(body, msg, retryable=False, error=repr(e))
     except Exception as e:
+        logger.exception("Failed to process message %s", msg.message_id)
         await retry.reroute(body, msg, retryable=True, error=repr(e))

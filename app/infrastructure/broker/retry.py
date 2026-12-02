@@ -1,3 +1,4 @@
+import logging
 from dataclasses import dataclass
 from typing import Any
 
@@ -8,6 +9,8 @@ from app.infrastructure.broker.topology import (
     MAX_RETRIES,
     payments_exchange,
 )
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,3 +54,13 @@ class RetryPublisher:
             },
             persist=True,
         )
+
+        if route.routing_key == DLQ_ROUTING_KEY:
+            logger.error("Message %s moved to DLQ: %s", msg.message_id, error)
+        else:
+            logger.warning(
+                "Message %s scheduled for retry %d: %s",
+                msg.message_id,
+                route.retry_count,
+                error,
+            )

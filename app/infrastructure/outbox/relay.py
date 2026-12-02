@@ -1,5 +1,5 @@
-import logging
 import asyncio
+import logging
 
 from faststream.rabbit import RabbitBroker
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -66,6 +66,7 @@ class OutboxRelay:
                     )
                     published_ids.append(message.id)
                 except Exception as e:
+                    logger.exception("Failed to publish outbox message %s", message.id)
                     await outbox.mark_failed(message.id, repr(e))
 
             await outbox.mark_published(published_ids)

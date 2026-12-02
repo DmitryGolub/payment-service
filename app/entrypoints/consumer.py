@@ -3,7 +3,10 @@ from faststream import ContextRepo, FastStream
 
 from app.infrastructure.broker.topology import broker, declare_topology
 from app.infrastructure.db.session import engine
+from app.infrastructure.logs import setup_logging
 from app.presentation.consumer.handlers.payments import router as payments_router
+
+setup_logging()
 
 broker.include_router(payments_router)
 
